@@ -1,63 +1,59 @@
 ---
-name: "Restaurant Locations"
-note: "Find nearby restaurants with ratings and reviews"
-sources:
-  - name: "Places API"
-    kind: "api"
-    url: "https://maps.googleapis.com/"
+name: "Major Earthquakes"
+note: "Significant earthquakes in the last month"
+category: "Global"
 mini-map:
-  current-location: "show"
-  include-list: true
-  minimum-zoom: "city"
+  current-location: "center"
+  minimum-zoom: "world"
+  projection: "equalEarth"
+sources:
+  - name: "USGS Earthquake Hazards Program"
+    kind: "data"
+    url: "https://earthquake.usgs.gov"
 schemas:
-  distance:
-    title: "Distance from me"
-    formula: "format(distance(geometry, currentLocation), 'distance')"
-  rating:
-    title: "Rating"
-    formula: "format(`rating`, 'rating')"
+  mag:
+    title: "Magnitude"
+    type: "number"
+  place:
+    title: "Place"
+    type: "text"
 ---
 
-// Fetch restaurant data from Google Places API
-fetch { "https://maps.googleapis.com/maps/api/place/nearbysearch/json" }
-|> add_header("Authorization") { "Bearer " + $api_key }
-|> add_header("Accept") { "application/json" }
-|> refresh_every { 300 } // 5 minutes
-|> parse_json(
-  path: "$.results[*]",
-  location: [
-    [path: "$.geometry.location.lat", mode: "latitude"],
-    [path: "$.geometry.location.lng", mode: "longitude"]
-  ],
-  properties: [
-    "name": "$.name",
-    "rating": "$.rating", 
-    "price_level": "$.price_level",
-    "types": "$.types"
-  ],
-  id_path: "$.place_id"
-)
-|> filter { `rating` > 3.5 && distance(geometry, currentLocation) < 2000 }
-|> sort(order: .descending) { `rating` }
-|> group { `price_level` }
-|> prefix(max: 50)
-|> map { restaurant ->
-  restaurant
-  |> set(.title) { uppercase(`name`) }
-  |> if { `rating` >= 4.5 }
-  then { restaurant ->
-    restaurant
-    |> set(.subtitle) { "⭐ Highly rated (" + format(`rating`, 'rating') + ")" }
-    |> set(.style) { markerColor(marker("🍽️"), #00aa00) }
-  } else { restaurant ->
-    restaurant
-    |> set(.subtitle) { format(`rating`, 'rating') + " stars" }
-    |> set(.style) { markerColor(marker("🍽️"), #ffaa00) }
-  }
-  |> if { distance(geometry, currentLocation) < 500 }
-  then { restaurant ->
-    restaurant
-    |> add(.geometry) { circle(geometry, 100, "meters") }
-    |> set(.color, on: .top) { alpha(#0066cc, 0.3) }
+# Fetch and parse earthquake data
+$quakes = fetch { "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/significant_month.geojson" }
+|> parse_geojson
+
+# Country boundaries for spatial lookup
+$countries = fetch { "https://example.com/countries.geojson" }
+|> parse_geojson
+
+# Combined data
+$all = $quakes + $countries
+
+### View: By Magnitude
+@view-id: by-mag
+@default
+$quakes
+|> sort(order: .descending) { `mag` }
+|> map { l ->
+  l
+  |> set(.title) { value('place') }
+  |> set(.subtitle) { join(["M", value('mag')], "") }
+  |> set(.style) { fillColor(circle(`mag` * 5), gradient(`mag`, 'traffic', 5, 8)) }
+}
+
+### View: Nearby
+$quakes
+|> filter { distance(coordinate, currentLocation) <= 5000km }
+|> sort { distance(coordinate, currentLocation) }
+|> prefix(max: 20)
+|> map { l ->
+  l
+  |> set(.title) { value('place') }
+  |> set(.style) { markerColor(marker("🔴"), #ff0000) }
+  |> if { lookup(coordinate, '$countries', 'name') == nil } then { l ->
+    l |> set(.subtitle) { "Over an ocean" }
+  } else { l ->
+    l |> set(.subtitle) { lookup(coordinate, '$countries', 'name') }
   }
 }

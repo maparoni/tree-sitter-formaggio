@@ -1,2 +1,0 @@
-fetch { "test" }
-|> parse_geojson

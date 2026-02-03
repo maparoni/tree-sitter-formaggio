@@ -1,3 +1,0 @@
-fetch { "test" }
-|> parse_geojson  
-|> map { item -> item }
