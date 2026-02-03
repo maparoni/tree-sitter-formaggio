@@ -1,0 +1,182 @@
+==================
+Simple operation
+==================
+
+all
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)))))
+
+==================
+Two-step pipeline
+==================
+
+fetch { "https://example.com" }
+|> parse_geojson
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)))))
+
+==================
+Multi-step pipeline
+==================
+
+fetch { "url" }
+|> parse_geojson
+|> filter { value('mag') > 5 }
+|> sort { value('name') }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)
+        body: (expression_block)))))
+
+==================
+Operation with params and block
+==================
+
+sort(order: .descending) { value('mag') }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (enumeration
+              (identifier))))
+        body: (expression_block)))))
+
+==================
+Operation with params only
+==================
+
+prefix(max: 10)
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (number_literal)))))))
+
+==================
+Map operation
+==================
+
+map { item -> item |> set(.title) { value('name') } }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (map_operation
+        parameter: (identifier)
+        body: (pipeline
+          (operation
+            name: (identifier))
+          (operation
+            name: (identifier)
+            parameters: (parameter_list
+              (enumeration
+                (identifier)))
+            body: (expression_block)))))))
+
+==================
+If-then-else operation
+==================
+
+if { value('type') == 'A' } then { l ->
+  l |> set(.title) { "Type A" }
+} else { l ->
+  l |> set(.title) { "Other" }
+}
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (if_operation
+        condition: (expression_block)
+        then_parameter: (identifier)
+        then_body: (pipeline
+          (operation
+            name: (identifier))
+          (operation
+            name: (identifier)
+            parameters: (parameter_list
+              (enumeration
+                (identifier)))
+            body: (expression_block)))
+        else_parameter: (identifier)
+        else_body: (pipeline
+          (operation
+            name: (identifier))
+          (operation
+            name: (identifier)
+            parameters: (parameter_list
+              (enumeration
+                (identifier)))
+            body: (expression_block)))))))
+
+==================
+If-then without else
+==================
+
+if { value('active') } then { l ->
+  l |> set(.style) { marker("🟢") }
+}
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (if_operation
+        condition: (expression_block)
+        then_parameter: (identifier)
+        then_body: (pipeline
+          (operation
+            name: (identifier))
+          (operation
+            name: (identifier)
+            parameters: (parameter_list
+              (enumeration
+                (identifier)))
+            body: (expression_block)))))))

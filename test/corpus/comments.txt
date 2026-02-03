@@ -1,0 +1,52 @@
+==================
+Line comment
+==================
+
+# This is a comment
+all
+
+---
+
+(source_file
+  (line_comment)
+  (body
+    (pipeline
+      (operation
+        name: (identifier)))))
+
+==================
+Multiple comments
+==================
+
+# First comment
+# Second comment
+all
+
+---
+
+(source_file
+  (line_comment)
+  (line_comment)
+  (body
+    (pipeline
+      (operation
+        name: (identifier)))))
+
+==================
+Comment after code
+==================
+
+all
+# A comment between pipeline steps
+|> parse_geojson
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier))
+      (line_comment)
+      (operation
+        name: (identifier)))))

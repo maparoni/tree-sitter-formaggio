@@ -1,167 +1,217 @@
-const PREC = {
-  PIPE: 1,
-  CALL: 2,
-  MEMBER: 3,
-  UNARY: 4,
-  MULTIPLICATIVE: 5,
-  ADDITIVE: 6,
-  COMPARATIVE: 7,
-  LOGICAL_AND: 8,
-  LOGICAL_OR: 9,
-};
+/// <reference types="tree-sitter-cli/dsl" />
+// @ts-check
 
 module.exports = grammar({
   name: 'formaggio',
+
+  externals: $ => [
+    $._yaml_content,
+    $._expression_content,
+  ],
 
   extras: $ => [
     /\s+/,
     $.line_comment,
   ],
 
+  word: $ => $.identifier,
+
   rules: {
     source_file: $ => seq(
       optional($.yaml_front_matter),
-      optional($.formaggio_content)
+      optional($.body),
     ),
 
-    // Simple YAML front matter - just treat as raw text between ---
+    // ─── YAML Front Matter ────────────────────────────────────────────
     yaml_front_matter: $ => seq(
       '---',
-      repeat(/[^\n]/),
-      '\n',
-      repeat(seq(
-        repeat(/[^\n-]/),
-        optional(seq('-', repeat(/[^\n-]/))),
-        optional(seq('--', repeat(/[^\n-]/))),
-        '\n'
-      )),
+      optional($._yaml_content),
       '---',
-      optional('\n')
     ),
 
-    // Main formaggio content
-    formaggio_content: $ => $.pipeline_expression,
-
-    // Pipeline is the core construct
-    pipeline_expression: $ => prec.left(PREC.PIPE, seq(
-      $.primary_expression,
-      repeat(seq('|>', $.primary_expression))
+    // ─── Body ─────────────────────────────────────────────────────────
+    // The body is a flat sequence of statements and section headers.
+    // Sections are not nested — a section_header just marks a boundary.
+    body: $ => repeat1(choice(
+      $.section_header,
+      $.directive,
+      $._statement,
     )),
 
-    primary_expression: $ => choice(
-      $.function_call,
-      $.literal,
-      $.identifier
+    // ─── Sections ─────────────────────────────────────────────────────
+    section_header: $ => token(seq(
+      '###',
+      /[^\n]*/,
+    )),
+
+    // ─── Directives ──────────────────────────────────────────────────
+    directive: $ => token(seq(
+      '@',
+      /[a-zA-Z_][a-zA-Z0-9_-]*/,
+      optional(seq(
+        /[ \t]*/,
+        ':',
+        /[^\n]*/,
+      )),
+    )),
+
+    // ─── Statements ──────────────────────────────────────────────────
+    _statement: $ => choice(
+      $.variable_assignment,
+      $.pipeline,
     ),
 
-    // Function calls: name { block } or name(args)
-    function_call: $ => choice(
-      // Block syntax: fetch { "url" }
-      seq(
-        field('name', $.identifier),
-        field('body', $.block)
-      ),
-      // Parentheses syntax: parse_json(args)
-      seq(
-        field('name', $.identifier),
-        '(',
-        optional($.argument_list),
-        ')'
-      )
+    variable_assignment: $ => seq(
+      field('name', $.variable),
+      '=',
+      field('value', $.pipeline),
     ),
 
-    block: $ => seq(
+    // ─── Pipelines ───────────────────────────────────────────────────
+    pipeline: $ => prec.left(seq(
+      $._pipeline_step,
+      repeat(choice(
+        seq('|>', $._pipeline_step),
+        seq('+', $.variable),
+      )),
+    )),
+
+    _pipeline_step: $ => choice(
+      $.operation,
+      $.variable,
+      $.map_operation,
+      $.if_operation,
+    ),
+
+    // ─── Operations ──────────────────────────────────────────────────
+    operation: $ => choice(
+      // name(params) { expr }  — e.g., sort(order: .descending) { expr }
+      prec(3, seq(
+        field('name', $.identifier),
+        field('parameters', $.parameter_list),
+        field('body', $.expression_block),
+      )),
+      // name(params) — e.g., parse_json(path: "...", location: [...])
+      prec(2, seq(
+        field('name', $.identifier),
+        field('parameters', $.parameter_list),
+      )),
+      // name { expr } — e.g., fetch { "url" }, filter { expr }
+      prec(1, seq(
+        field('name', $.identifier),
+        field('body', $.expression_block),
+      )),
+      // name — e.g., all, parse_geojson, input_data
+      prec(0, field('name', $.identifier)),
+    ),
+
+    // map { param -> inner_pipeline }
+    map_operation: $ => seq(
+      'map',
       '{',
-      optional($.block_content),
-      '}'
-    ),
-
-    block_content: $ => choice(
-      $.pipeline_expression,
-      $.lambda_expression,
-      $.expression
-    ),
-
-    lambda_expression: $ => seq(
       field('parameter', $.identifier),
       '->',
-      field('body', $.block_content)
+      field('body', $.pipeline),
+      '}',
     ),
 
-    argument_list: $ => seq(
-      $.argument,
-      repeat(seq(',', $.argument))
+    // if { expr } then { param -> pipeline } else { param -> pipeline }
+    if_operation: $ => seq(
+      'if',
+      field('condition', $.expression_block),
+      'then',
+      '{',
+      field('then_parameter', $.identifier),
+      '->',
+      field('then_body', $.pipeline),
+      '}',
+      optional(seq(
+        'else',
+        '{',
+        field('else_parameter', $.identifier),
+        '->',
+        field('else_body', $.pipeline),
+        '}',
+      )),
     ),
 
-    argument: $ => choice(
-      // Named argument: key: value
-      seq(
-        field('name', $.identifier),
-        ':',
-        field('value', $.expression)
-      ),
-      // Positional argument
-      $.expression
+    // ─── Expression Blocks ───────────────────────────────────────────
+    // Opaque content between { }, delegated to maparoni via injection
+    expression_block: $ => seq(
+      '{',
+      optional($._expression_content),
+      '}',
     ),
 
-    expression: $ => choice(
-      $.primary_expression,
-      $.binary_expression,
-      $.unary_expression,
-      $.member_expression,
-      $.parenthesized_expression
+    // ─── Parameter Lists ─────────────────────────────────────────────
+    parameter_list: $ => seq(
+      '(',
+      optional(seq(
+        $._parameter,
+        repeat(seq(',', $._parameter)),
+        optional(','),
+      )),
+      ')',
     ),
 
-    binary_expression: $ => choice(
-      prec.left(PREC.MULTIPLICATIVE, seq($.expression, '*', $.expression)),
-      prec.left(PREC.MULTIPLICATIVE, seq($.expression, '/', $.expression)),
-      prec.left(PREC.ADDITIVE, seq($.expression, '+', $.expression)),
-      prec.left(PREC.ADDITIVE, seq($.expression, '-', $.expression)),
-      prec.left(PREC.COMPARATIVE, seq($.expression, '==', $.expression)),
-      prec.left(PREC.COMPARATIVE, seq($.expression, '!=', $.expression)),
-      prec.left(PREC.COMPARATIVE, seq($.expression, '<', $.expression)),
-      prec.left(PREC.COMPARATIVE, seq($.expression, '<=', $.expression)),
-      prec.left(PREC.COMPARATIVE, seq($.expression, '>', $.expression)),
-      prec.left(PREC.COMPARATIVE, seq($.expression, '>=', $.expression)),
-      prec.left(PREC.LOGICAL_AND, seq($.expression, '&&', $.expression)),
-      prec.left(PREC.LOGICAL_OR, seq($.expression, '||', $.expression))
+    _parameter: $ => choice(
+      $.named_parameter,
+      $._parameter_value,
     ),
 
-    unary_expression: $ => prec(PREC.UNARY, seq(
-      choice('!', '-', '+'),
-      $.expression
-    )),
+    named_parameter: $ => seq(
+      field('name', $.identifier),
+      ':',
+      field('value', $._parameter_value),
+    ),
 
-    member_expression: $ => prec(PREC.MEMBER, seq(
-      $.expression,
-      choice(
-        seq('.', $.identifier),
-        seq('[', $.expression, ']')
-      )
-    )),
-
-    parenthesized_expression: $ => seq('(', $.expression, ')'),
-
-    // Literals
-    literal: $ => choice(
+    _parameter_value: $ => choice(
       $.string_literal,
       $.number_literal,
       $.boolean_literal,
-      $.null_literal,
+      $.enumeration,
       $.array_literal,
-      $.color_literal,
-      $.template_literal
+      $.identifier,
     ),
 
+    // ─── Array Literals (for location specs, etc.) ───────────────────
+    array_literal: $ => seq(
+      '[',
+      optional(seq(
+        $._array_element,
+        repeat(seq(',', $._array_element)),
+        optional(','),
+      )),
+      ']',
+    ),
+
+    _array_element: $ => choice(
+      $.location_entry,
+      $.key_value_pair,
+      $._parameter_value,
+    ),
+
+    // [path: "lat", mode: "latitude", geometry: "Point"]
+    location_entry: $ => seq(
+      '[',
+      $.named_parameter,
+      repeat(seq(',', $.named_parameter)),
+      ']',
+    ),
+
+    // "key": "value" — used in property maps and arrays
+    key_value_pair: $ => seq(
+      field('key', $.string_literal),
+      ':',
+      field('value', choice($.string_literal, $.identifier)),
+    ),
+
+
+
+    // ─── Literals ────────────────────────────────────────────────────
     string_literal: $ => choice(
       seq('"', repeat(choice(/[^"\\\n]/, $.escape_sequence)), '"'),
-      seq("'", repeat(choice(/[^'\\\n]/, $.escape_sequence)), "'")
-    ),
-
-    template_literal: $ => seq(
-      '`',
-      repeat(choice(/[^`\\\n]/, $.escape_sequence)),
-      '`'
+      seq("'", repeat(choice(/[^'\\\n]/, $.escape_sequence)), "'"),
     ),
 
     escape_sequence: $ => token(seq(
@@ -170,47 +220,26 @@ module.exports = grammar({
         /[^xu0-7]/,
         /[0-7]{1,3}/,
         /x[0-9a-fA-F]{2}/,
-        /u[0-9a-fA-F]{4}/
-      )
+        /u[0-9a-fA-F]{4}/,
+      ),
     )),
 
-    number_literal: $ => {
-      const decimal_digits = /\d+/;
-      const signed_integer = seq(optional(choice('-', '+')), decimal_digits);
-      const exponent_part = seq(choice('e', 'E'), signed_integer);
-
-      return token(seq(
-        decimal_digits,
-        optional(seq('.', decimal_digits)),
-        optional(exponent_part)
-      ));
-    },
+    number_literal: $ => token(seq(
+      optional(choice('-', '+')),
+      /[0-9]+/,
+      optional(seq('.', /[0-9]+/)),
+    )),
 
     boolean_literal: $ => choice('true', 'false'),
-    null_literal: $ => 'null',
-    color_literal: $ => /#[0-9a-fA-F]{6}/,
 
-    // Collections - let's make array the default and handle object specially
-    array_literal: $ => seq(
-      '[',
-      optional(seq(
-        choice($.expression, $.object_field),
-        repeat(seq(',', choice($.expression, $.object_field))),
-        optional(',')
-      )),
-      ']'
-    ),
+    enumeration: $ => seq('.', $.identifier),
 
-    object_field: $ => seq(
-      field('key', choice($.identifier, $.string_literal)),
-      ':',
-      field('value', $.expression)
-    ),
+    // ─── Identifiers ────────────────────────────────────────────────
+    variable: $ => /\$[a-zA-Z_][a-zA-Z0-9_]*/,
+    identifier: $ => /[a-zA-Z_][a-zA-Z0-9_]*/,
 
-    // Identifiers and special tokens
-    identifier: $ => /[a-zA-Z_$][a-zA-Z0-9_$]*/,
-
-    // Comments
-    line_comment: $ => token(seq('//', /.*/)),
-  }
+    // ─── Comments ────────────────────────────────────────────────────
+    // # comment (but not ### which is a section header)
+    line_comment: $ => token(prec(-1, seq('#', /[^#\n][^\n]*|/))),
+  },
 });

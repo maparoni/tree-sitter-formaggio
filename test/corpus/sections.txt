@@ -1,0 +1,74 @@
+==================
+Section with view
+==================
+
+### View: Map View
+all
+
+---
+
+(source_file
+  (body
+    (section_header)
+    (pipeline
+      (operation
+        name: (identifier)))))
+
+==================
+Multiple sections
+==================
+
+### Data Pipeline
+fetch { "url" } |> parse_geojson
+
+### View: Map
+all |> filter { value('active') }
+
+### View: List
+all |> sort { value('name') }
+
+---
+
+(source_file
+  (body
+    (section_header)
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)))
+    (section_header)
+    (pipeline
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        body: (expression_block)))
+    (section_header)
+    (pipeline
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        body: (expression_block)))))
+
+==================
+Section with directives
+==================
+
+### View: Primary
+@view-id: abc123
+@default
+all
+
+---
+
+(source_file
+  (body
+    (section_header)
+    (directive)
+    (directive)
+    (pipeline
+      (operation
+        name: (identifier)))))

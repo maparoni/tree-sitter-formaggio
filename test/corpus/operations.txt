@@ -1,0 +1,243 @@
+==================
+Fetch with method parameter
+==================
+
+fetch(method: .post) { "https://api.example.com" }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (enumeration
+              (identifier))))
+        body: (expression_block)))))
+
+==================
+Add header
+==================
+
+fetch { "url" }
+|> add_header("Authorization") { "Bearer token" }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (string_literal))
+        body: (expression_block)))))
+
+==================
+Post body
+==================
+
+fetch(method: .post) { "url" }
+|> post_body { "content" }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (enumeration
+              (identifier))))
+        body: (expression_block))
+      (operation
+        name: (identifier)
+        body: (expression_block)))))
+
+==================
+Parse JSON with location spec
+==================
+
+fetch { "url" }
+|> parse_json(
+  path: "$.items",
+  location: [
+    [path: "lat", mode: "latitude"],
+    [path: "lon", mode: "longitude"]
+  ]
+)
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (string_literal))
+          (named_parameter
+            name: (identifier)
+            value: (array_literal
+              (location_entry
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal))
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal)))
+              (location_entry
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal))
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal))))))))))
+
+==================
+Parse CSV
+==================
+
+input_data
+|> parse_csv(
+  delimiter: ",",
+  has_header: true,
+  location: [
+    [path: "Lat", mode: "latitude"],
+    [path: "Lon", mode: "longitude"]
+  ]
+)
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (string_literal))
+          (named_parameter
+            name: (identifier)
+            value: (boolean_literal))
+          (named_parameter
+            name: (identifier)
+            value: (array_literal
+              (location_entry
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal))
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal)))
+              (location_entry
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal))
+                (named_parameter
+                  name: (identifier)
+                  value: (string_literal))))))))))
+
+==================
+Set with scope parameter
+==================
+
+all |> set(.title, on: .top) { value('name') }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (enumeration
+            (identifier))
+          (named_parameter
+            name: (identifier)
+            value: (enumeration
+              (identifier))))
+        body: (expression_block)))))
+
+==================
+Group with mode
+==================
+
+all |> group(mode: .map) { value('country') }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (named_parameter
+            name: (identifier)
+            value: (enumeration
+              (identifier))))
+        body: (expression_block)))))
+
+==================
+Transform
+==================
+
+all |> transform("ConvexHull")
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier))
+      (operation
+        name: (identifier)
+        parameters: (parameter_list
+          (string_literal))))))
+
+==================
+Refresh every
+==================
+
+fetch { "url" }
+|> refresh_every { 300 }
+|> parse_geojson
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)))))

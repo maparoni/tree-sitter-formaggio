@@ -1,0 +1,125 @@
+==================
+Variable assignment
+==================
+
+$data = fetch { "url" } |> parse_geojson
+
+---
+
+(source_file
+  (body
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (operation
+          name: (identifier)
+          body: (expression_block))
+        (operation
+          name: (identifier))))))
+
+==================
+Multiple variables
+==================
+
+$a = input_data |> parse_geojson
+$b = input_data |> parse_geojson
+$a
+
+---
+
+(source_file
+  (body
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (operation
+          name: (identifier))
+        (operation
+          name: (identifier))))
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (operation
+          name: (identifier))
+        (operation
+          name: (identifier))))
+    (pipeline
+      (variable))))
+
+==================
+Variable concatenation
+==================
+
+$a = input_data |> parse_geojson
+$b = input_data |> parse_geojson
+$all = $a + $b
+$all
+
+---
+
+(source_file
+  (body
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (operation
+          name: (identifier))
+        (operation
+          name: (identifier))))
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (operation
+          name: (identifier))
+        (operation
+          name: (identifier))))
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (variable)
+        (variable)))
+    (pipeline
+      (variable))))
+
+==================
+Concatenation then pipe
+==================
+
+$beaches + $viewpoints
+|> sort { value('name', '') }
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (variable)
+      (variable)
+      (operation
+        name: (identifier)
+        body: (expression_block)))))
+
+==================
+Variable in pipeline
+==================
+
+$data = fetch { "url" } |> parse_geojson
+$data |> filter { value('active') }
+
+---
+
+(source_file
+  (body
+    (variable_assignment
+      name: (variable)
+      value: (pipeline
+        (operation
+          name: (identifier)
+          body: (expression_block))
+        (operation
+          name: (identifier))))
+    (pipeline
+      (variable)
+      (operation
+        name: (identifier)
+        body: (expression_block)))))

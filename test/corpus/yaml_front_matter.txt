@@ -1,0 +1,57 @@
+==================
+Simple front matter
+==================
+
+---
+name: "Test"
+---
+
+all
+
+---
+
+(source_file
+  (yaml_front_matter)
+  (body
+    (pipeline
+      (operation
+        name: (identifier)))))
+
+==================
+Front matter with multiple fields
+==================
+
+---
+name: "Test Collection"
+note: "A test"
+category: "Test"
+---
+
+fetch { "url" }
+
+---
+
+(source_file
+  (yaml_front_matter)
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block)))))
+
+==================
+No front matter
+==================
+
+fetch { "url" } |> parse_geojson
+
+---
+
+(source_file
+  (body
+    (pipeline
+      (operation
+        name: (identifier)
+        body: (expression_block))
+      (operation
+        name: (identifier)))))

@@ -1,63 +1,83 @@
-; YAML Front Matter
+; ─── YAML Front Matter ─────────────────────────────────────────────
 (yaml_front_matter) @text.literal
 
-; Comments
+; ─── Comments ─────────────────────────────────────────────────────
 (line_comment) @comment.line
 
-; Keywords and operators
-"|>" @operator
-"->" @operator
-"." @operator
-":" @operator
+; ─── Section Headers ──────────────────────────────────────────────
+(section_header) @markup.heading
 
-; Brackets and delimiters
-["(" ")" "[" "]" "{" "}"] @punctuation.bracket
-[","] @punctuation.delimiter
+; ─── Directives ───────────────────────────────────────────────────
+(directive) @attribute
 
-; Literals
-(string_literal) @string
-(template_literal) @string
-(number_literal) @constant.numeric
-(boolean_literal) @constant.builtin.boolean
-(null_literal) @constant.builtin
-(color_literal) @constant.other.color
+; ─── Variables ────────────────────────────────────────────────────
+(variable_assignment
+  name: (variable) @variable.definition)
+(variable) @variable
 
-; Built-in functions (Formaggio-specific)
-((identifier) @function.builtin
- (#match? @function.builtin "^(fetch|add_header|post_body|refresh_every)$"))
+; ─── Keywords ─────────────────────────────────────────────────────
+"map" @keyword
+"if" @keyword
+"then" @keyword
+"else" @keyword
 
-((identifier) @function.builtin
- (#match? @function.builtin "^(parse_geojson|parse_json|parse_csv|parse_xml)$"))
+; ─── Built-in Operations ─────────────────────────────────────────
+; Data sources
+((operation
+  name: (identifier) @function.builtin)
+ (#match? @function.builtin "^(all|input_data)$"))
 
-((identifier) @function.builtin
- (#match? @function.builtin "^(filter|sort|group|prefix|map|all)$"))
+; HTTP operations
+((operation
+  name: (identifier) @function.builtin)
+ (#match? @function.builtin "^(fetch|add_header|post_body|refresh_every|load_file)$"))
 
-((identifier) @function.builtin
- (#match? @function.builtin "^(set|add|if|then|else)$"))
+; Parsing operations
+((operation
+  name: (identifier) @function.builtin)
+ (#match? @function.builtin "^(parse_geojson|parse_json|parse_csv|parse_xml|parse_gpx|parse_kml)$"))
 
-; Function calls
-(function_call
+; Transformation operations
+((operation
+  name: (identifier) @function.builtin)
+ (#match? @function.builtin "^(filter|sort|group|prefix|set|add|transform|restructure)$"))
+
+; ─── Operation names (fallback) ──────────────────────────────────
+(operation
   name: (identifier) @function)
 
-; Object fields
-(object_field
-  key: (identifier) @property)
+; ─── Parameters ───────────────────────────────────────────────────
+(named_parameter
+  name: (identifier) @property)
 
-(object_field
-  key: (string_literal) @property)
-
-; Lambda parameters
-(lambda_expression
+; ─── Lambda Parameters ────────────────────────────────────────────
+(map_operation
   parameter: (identifier) @variable.parameter)
+(if_operation
+  then_parameter: (identifier) @variable.parameter)
+(if_operation
+  else_parameter: (identifier) @variable.parameter)
 
-; Regular identifiers
+; ─── Enumerations ─────────────────────────────────────────────────
+(enumeration
+  (identifier) @constant)
+
+; ─── Literals ─────────────────────────────────────────────────────
+(string_literal) @string
+(number_literal) @number
+(boolean_literal) @constant.builtin.boolean
+(escape_sequence) @string.escape
+
+; ─── Operators ────────────────────────────────────────────────────
+"|>" @operator
+"+" @operator
+"=" @operator
+"->" @operator
+
+; ─── Punctuation ──────────────────────────────────────────────────
+["(" ")" "[" "]" "{" "}"] @punctuation.bracket
+["," ":"] @punctuation.delimiter
+"." @punctuation.delimiter
+
+; ─── Identifiers (fallback) ───────────────────────────────────────
 (identifier) @variable
-
-; Binary operators
-["+" "-" "*" "/" "==" "!=" "<" "<=" ">" ">=" "&&" "||"] @operator
-
-; Unary operators
-["!" "-" "+"] @operator
-
-; Error highlighting for common mistakes
-(ERROR) @error

@@ -1,14 +1,10 @@
-; Front matter sections
-(yaml_front_matter) @context
+; Section headers as outline items
+(section_header) @context
 
-; Function definitions and major pipeline stages
-(function_call
-  name: (identifier) @name
-  (#match? @name "^(fetch|parse_geojson|parse_json|parse_csv|parse_xml|map|filter|sort|group)$")) @item
+; Variable assignments as outline items
+(variable_assignment
+  name: (variable) @name) @definition
 
-; Lambda expressions in map operations
-(lambda_expression
-  parameter: (identifier) @name) @item
-
-; Pipeline stages
-(pipeline_expression) @context
+; Pipeline operations as outline items
+(map_operation) @context
+(if_operation) @context
