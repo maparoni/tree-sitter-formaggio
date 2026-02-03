@@ -1,0 +1,63 @@
+---
+name: "Restaurant Locations"
+note: "Find nearby restaurants with ratings and reviews"
+sources:
+  - name: "Places API"
+    kind: "api"
+    url: "https://maps.googleapis.com/"
+mini-map:
+  current-location: "show"
+  include-list: true
+  minimum-zoom: "city"
+schemas:
+  distance:
+    title: "Distance from me"
+    formula: "format(distance(geometry, currentLocation), 'distance')"
+  rating:
+    title: "Rating"
+    formula: "format(`rating`, 'rating')"
+---
+
+// Fetch restaurant data from Google Places API
+fetch { "https://maps.googleapis.com/maps/api/place/nearbysearch/json" }
+|> add_header("Authorization") { "Bearer " + $api_key }
+|> add_header("Accept") { "application/json" }
+|> refresh_every { 300 } // 5 minutes
+|> parse_json(
+  path: "$.results[*]",
+  location: [
+    [path: "$.geometry.location.lat", mode: "latitude"],
+    [path: "$.geometry.location.lng", mode: "longitude"]
+  ],
+  properties: [
+    "name": "$.name",
+    "rating": "$.rating", 
+    "price_level": "$.price_level",
+    "types": "$.types"
+  ],
+  id_path: "$.place_id"
+)
+|> filter { `rating` > 3.5 && distance(geometry, currentLocation) < 2000 }
+|> sort(order: .descending) { `rating` }
+|> group { `price_level` }
+|> prefix(max: 50)
+|> map { restaurant ->
+  restaurant
+  |> set(.title) { uppercase(`name`) }
+  |> if { `rating` >= 4.5 }
+  then { restaurant ->
+    restaurant
+    |> set(.subtitle) { "⭐ Highly rated (" + format(`rating`, 'rating') + ")" }
+    |> set(.style) { markerColor(marker("🍽️"), #00aa00) }
+  } else { restaurant ->
+    restaurant
+    |> set(.subtitle) { format(`rating`, 'rating') + " stars" }
+    |> set(.style) { markerColor(marker("🍽️"), #ffaa00) }
+  }
+  |> if { distance(geometry, currentLocation) < 500 }
+  then { restaurant ->
+    restaurant
+    |> add(.geometry) { circle(geometry, 100, "meters") }
+    |> set(.color, on: .top) { alpha(#0066cc, 0.3) }
+  }
+}

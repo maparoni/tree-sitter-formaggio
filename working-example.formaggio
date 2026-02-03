@@ -1,0 +1,7 @@
+fetch { "https://api.example.com/data.json" }
+|> add_header("Accept") { "application/json" }  
+|> parse_geojson
+|> map { item ->
+  item
+  |> set { "title" }
+}
