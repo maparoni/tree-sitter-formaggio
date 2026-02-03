@@ -1,0 +1,174 @@
+==================
+Simple function call
+==================
+
+fetch { "test" }
+
+---
+
+(source_file
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (function_call
+          name: (identifier)
+          body: (block
+            (block_content
+              (pipeline_expression
+                (primary_expression
+                  (literal
+                    (string_literal)))))))))))
+
+==================
+Basic pipeline
+==================
+
+fetch { "test" }
+|> parse_geojson
+
+---
+
+(source_file
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (function_call
+          name: (identifier)
+          body: (block
+            (block_content
+              (pipeline_expression
+                (primary_expression
+                  (literal
+                    (string_literal))))))))
+      (primary_expression
+        (identifier)))))
+
+==================
+Pipeline with lambda
+==================
+
+map { item -> item }
+
+---
+
+(source_file
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (function_call
+          name: (identifier)
+          body: (block
+            (block_content
+              (lambda_expression
+                parameter: (identifier)
+                body: (block_content
+                  (pipeline_expression
+                    (primary_expression
+                      (identifier))))))))))))
+
+==================
+Function with arguments
+==================
+
+parse_json(path: "test", location: [])
+
+---
+
+(source_file
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (function_call
+          name: (identifier)
+          (argument_list
+            (argument
+              name: (identifier)
+              value: (expression
+                (primary_expression
+                  (literal
+                    (string_literal)))))
+            (argument
+              name: (identifier)
+              value: (expression
+                (primary_expression
+                  (literal
+                    (array_literal)))))))))))
+
+==================
+String literal
+==================
+
+"hello"
+
+---
+
+(source_file
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (literal
+          (string_literal))))))
+
+==================
+Number literal
+==================
+
+42
+
+---
+
+(source_file
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (literal
+          (number_literal))))))
+
+==================
+Comments
+==================
+
+// This is a comment
+fetch { "test" }
+
+---
+
+(source_file
+  (line_comment)
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (function_call
+          name: (identifier)
+          body: (block
+            (block_content
+              (pipeline_expression
+                (primary_expression
+                  (literal
+                    (string_literal)))))))))))
+
+==================
+Simple YAML front matter
+==================
+
+---
+name: "Test"
+---
+
+fetch { "test" }
+
+---
+
+(source_file
+  (yaml_front_matter)
+  (formaggio_content
+    (pipeline_expression
+      (primary_expression
+        (function_call
+          name: (identifier)
+          body: (block
+            (block_content
+              (pipeline_expression
+                (primary_expression
+                  (literal
+                    (string_literal)))))))))))
